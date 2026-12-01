@@ -210,7 +210,7 @@ class WebApp:
         return web.json_response({
             "name": c.get("name"), "full_name": c.get("full_name") or c.get("name"), "phone": c.get("phone"), "mobile": c.get("mobile"),
             "hours": c.get("hours_text"), "address": c.get("address_short"), "address_lines": c.get("address_lines") or [],
-            "links": c.get("links") or {}, "price_note": self.clinic.price_note, "doctors": docs, "services": services,
+            "links": c.get("links") or {}, "website": os.environ.get("WEBSITE_URL", "").strip() or (c.get("links") or {}).get("website") or "https://website-production-1adfcb6f.up.railway.app/", "price_note": self.clinic.price_note, "doctors": docs, "services": services,
             "loyalty": lr, "admin_enabled": bool(self.admin_password)})
 
     async def first_free(self, d, reason_key, now):
