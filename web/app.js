@@ -102,7 +102,7 @@
     const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     if (standalone || !ios || store.get("of_tip")) return "";
-    return `<div class="install-tip" id="tip">Տեղադրեք հավելվածը․ սեղմեք «Կիսվել» <span aria-hidden="true">⬆︎</span>, ապա «Ավելացնել գլխավոր էկրանին»։
+    return `<div class="install-tip" id="tip">Տեղադրեք հավելվածը․ սեղմեք «Կիսվել» <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M8 7.5l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>, ապա «Ավելացնել գլխավոր էկրանին»։
       <button class="btn small ghost" style="margin-top:8px" onclick="localStorage.setItem('of_tip','1');this.parentNode.remove()">Լավ</button></div>`;
   }
 
@@ -210,7 +210,7 @@
       <div class="card summary"><dl>
         <dt>Բժիշկ</dt><dd>${esc(d.name)}</dd><dt>Ծառայություն</dt><dd>${esc(r.name)}</dd>
         <dt>Օր</dt><dd>${esc(longDay(B.date))}</dd><dt>Ժամ</dt><dd>${esc(B.time)} · ${r.min} րոպե</dd><dt>Գին</dt><dd>${esc(r.price)}</dd></dl>
-        ${reward ? `<div class="reward">🎁 Սա Ձեր ${S.me.loyalty.every}-րդ այցն է՝ −${S.me.loyalty.percent}% զեղչ։</div>` : ""}</div>
+        ${reward ? `<div class="reward"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5h16V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM3 7.5h18v3H3zM12 7.5V21M12 7.5c-1.5-3.5-5.5-3.5-5.5-1.2 0 1.2 2 1.2 5.5 1.2zM12 7.5c1.5-3.5 5.5-3.5 5.5-1.2 0 1.2-2 1.2-5.5 1.2z"/></svg> Սա Ձեր ${S.me.loyalty.every}-րդ այցն է՝ −${S.me.loyalty.percent}% զեղչ։</div>` : ""}</div>
       <label class="field"><span>Պրոմոկոդ (եթե ունեք)</span><div class="promo"><input class="text" id="promo" autocomplete="off" maxlength="20" value="${esc(B.promo || "")}">
         <button class="btn ghost" type="button" id="promoBtn">Ստուգել</button></div></label><p id="promoMsg" class="small"></p>
       <div id="who" style="margin-top:8px"></div>
@@ -223,7 +223,7 @@
     $("#promoBtn").onclick = async () => {
       const code = $("#promo").value.trim();
       if (!code) return;
-      try { const p = await api("/api/promo/check", { body: { code } }); B.promo = p.code; $("#promoMsg").textContent = "✓ Զեղչ −" + p.percent + "%" + (p.note ? " · " + p.note : ""); $("#promoMsg").className = "small"; }
+      try { const p = await api("/api/promo/check", { body: { code } }); B.promo = p.code; $("#promoMsg").textContent = "Զեղչ −" + p.percent + "%" + (p.note ? " · " + p.note : ""); $("#promoMsg").className = "small"; }
       catch (e) { B.promo = null; $("#promoMsg").textContent = e.message; $("#promoMsg").className = "small error"; }
     };
     $("#send").onclick = async () => {
@@ -232,8 +232,8 @@
       $("#send").disabled = true;
       try {
         const res = await api("/api/book", { body: { doctor: B.doctor, reason: B.reason, date: B.date, time: B.time, promo: code || undefined } });
-        render(`<div class="done-mark" aria-hidden="true">✓</div><h1 style="text-align:center">Հայտն ուղարկված է</h1>
-          <p class="muted" style="text-align:center;margin-top:8px">${esc(d.name)} · ${esc(longDay(B.date))}, ${esc(B.time)}${res.discount ? `<br>🎁 Զեղչ՝ −${res.discount}%` : ""}</p>
+        render(`<div class="done-mark" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h1 style="text-align:center">Հայտն ուղարկված է</h1>
+          <p class="muted" style="text-align:center;margin-top:8px">${esc(d.name)} · ${esc(longDay(B.date))}, ${esc(B.time)}${res.discount ? `<br><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5h16V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM3 7.5h18v3H3zM12 7.5V21M12 7.5c-1.5-3.5-5.5-3.5-5.5-1.2 0 1.2 2 1.2 5.5 1.2zM12 7.5c1.5-3.5 5.5-3.5 5.5-1.2 0 1.2-2 1.2-5.5 1.2z"/></svg> Զեղչ՝ −${res.discount}%` : ""}</p>
           <p style="text-align:center;margin-top:12px">Բժիշկը կհաստատի հայտը, և Դուք կտեսնեք պատասխանը «Այցերս» բաժնում։</p>
           <div style="margin-top:24px;display:grid;gap:10px"><a class="btn" href="#/visits">Իմ այցերը</a><a class="btn ghost" href="#/">Գլխավոր</a></div>`);
         S.nextFree = null; loadMe();
@@ -272,7 +272,7 @@
     if (v.can_cancel) acts.push(`<button class="btn small danger" data-a="cancel" data-id="${esc(v.id)}">Չեղարկել</button>`);
     return `<div class="card visit"><div class="row"><span class="date">${esc(v.date === new Date().toISOString().slice(0, 10) ? "Այսօր" : longDay(v.date))}</span><span class="pill ${esc(v.status)}">${esc(v.status_text)}</span></div>
       <p style="margin-top:4px"><b>${esc(v.time)}–${esc(v.end)}</b> · ${esc(v.doctor)}</p><p class="muted">${esc(v.service)}</p>
-      ${v.discount ? `<p class="small" style="margin-top:4px">🎁 ${esc(v.discount)}</p>` : ""}${v.confirmed ? `<p class="small" style="margin-top:4px">✓ Դուք հաստատել եք, որ կգաք</p>` : ""}
+      ${v.discount ? `<p class="small" style="margin-top:4px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5h16V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM3 7.5h18v3H3zM12 7.5V21M12 7.5c-1.5-3.5-5.5-3.5-5.5-1.2 0 1.2 2 1.2 5.5 1.2zM12 7.5c1.5-3.5 5.5-3.5 5.5-1.2 0 1.2-2 1.2-5.5 1.2z"/></svg> ${esc(v.discount)}</p>` : ""}${v.confirmed ? `<p class="small" style="margin-top:4px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> Դուք հաստատել եք, որ կգաք</p>` : ""}
       ${v.can_rate ? `<div style="margin-top:10px"><p class="small">Ինչպե՞ս անցավ այցը</p><div class="rate" data-id="${esc(v.id)}">${[1, 2, 3, 4, 5].map((i) => `<button type="button" data-s="${i}" aria-label="${i} աստղ">★</button>`).join("")}</div>
         <textarea class="text hidden" placeholder="Մի քանի խոսք բժշկի մասին (ոչ պարտադիր)" maxlength="600"></textarea><button class="btn small hidden" data-a="rate" data-id="${esc(v.id)}" style="margin-top:8px">Ուղարկել գնահատականը</button></div>` : ""}
       ${v.rating ? `<p class="small" style="margin-top:6px"><span class="stars">${stars(v.rating)}</span>${v.review ? " · " + esc(v.review) : ""}</p>` : ""}
@@ -320,7 +320,7 @@
     if (!S.me) return profile();
     const me = S.me, L = me.loyalty;
     const notes = await api("/api/notifications").catch(() => []);
-    const cells = Array.from({ length: L.every }, (_, i) => i < L.in_cycle ? `<span class="on">✓</span>` : i === L.every - 1 ? `<span class="gift">🎁</span>` : `<span>${i + 1}</span>`);
+    const cells = Array.from({ length: L.every }, (_, i) => i < L.in_cycle ? `<span class="on"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>` : i === L.every - 1 ? `<span class="gift"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5h16V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM3 7.5h18v3H3zM12 7.5V21M12 7.5c-1.5-3.5-5.5-3.5-5.5-1.2 0 1.2 2 1.2 5.5 1.2zM12 7.5c1.5-3.5 5.5-3.5 5.5-1.2 0 1.2-2 1.2-5.5 1.2z"/></svg></span>` : `<span>${i + 1}</span>`);
     render(`<h1 style="margin-top:16px">${esc(me.name)}</h1><p class="muted">${esc(me.phone)}</p>
       <section><h2>Հավատարմության քարտ</h2><div class="card">
         <p>Յուրաքանչյուր ${L.every}-րդ այցը՝ <b>−${L.percent}%</b> զեղչով։</p><div class="stamps">${cells.join("")}</div>

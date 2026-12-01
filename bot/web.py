@@ -36,6 +36,17 @@ STATUS = {"pending": "Սպասում է հաստատման", "approving": "Մշ�
           "expired": "Ժամկետանց", "cancelled": "Չեղարկված", "conflict": "Ժամը զբաղված էր", "failed": "Չուղարկվեց"}
 
 
+# Emojis are kept out of the app and the dashboard (the clinic config and the Telegram texts use them).
+_EMOJI = re.compile("[\U0001F000-\U0001FFFF\u2600-\u27BF\u2B00-\u2BFF\u2300-\u23FF\uFE0F\u200D\u20E3]")
+
+
+def plain(text) -> str:
+    """Text without emojis and the spaces they leave behind."""
+    s = _EMOJI.sub("", str(text or ""))
+    s = re.sub(r"[ \t]{2,}", " ", s)
+    return "\n".join(line.strip() for line in s.split("\n")).strip()
+
+
 # ----------------------------------------------------------------------------- messages for app patients
 class AppMessenger:
     """Wraps the Telegram messenger: chats "web:<id>" get in-app notifications instead of Telegram messages."""
@@ -52,7 +63,7 @@ class AppMessenger:
         wid = self.web_id(chat_id)
         if wid is not None:
             if wid.isdigit():
-                self.appdb.notify(int(wid), text)
+                self.appdb.notify(int(wid), plain(text))
             return True
         return await self.inner.send(chat_id, text, reply_kb=reply_kb, inline_kb=inline_kb, remove_kb=remove_kb)
 
@@ -191,9 +202,9 @@ class WebApp:
                          "specialty_name": self.clinic.service_name(d["specialty"]), "bio": d.get("bio") or "",
                          "hours": d.get("hours_text") or "", "photo": self.portrait(d["doctor_key"]),
                          "rating": a[0] if a else None, "ratings": a[1] if a else 0,
-                         "reasons": [{"key": r["key"], "label": r["label"], "name": r["name"], "min": r["min"], "price": r["price"]}
+                         "reasons": [{"key": r["key"], "label": plain(r["label"]), "name": r["name"], "min": r["min"], "price": r["price"]}
                                      for r in self.clinic.reasons_for(d)]})
-        services = [{"key": r["key"], "label": r["label"], "name": r["name"], "min": r["min"], "price": r["price"],
+        services = [{"key": r["key"], "label": plain(r["label"]), "name": r["name"], "min": r["min"], "price": r["price"],
                      "doctors": [d["doctor_key"] for d in self.doctors() if d["specialty"] in r["specialties"]]} for r in self.clinic.reasons]
         lr = loyalty_rule(self.appdb)
         return web.json_response({
@@ -231,7 +242,7 @@ class WebApp:
             first = min(rs, key=lambda x: x["min"])
             f = await self.first_free(d, first["key"], now)
             if f:
-                per.append({"doctor": d["doctor_key"], "doctor_name": d["doctor_name"], "reason": first["key"], "reason_label": first["label"],
+                per.append({"doctor": d["doctor_key"], "doctor_name": d["doctor_name"], "reason": first["key"], "reason_label": plain(first["label"]),
                             "date": f["date"], "time": f["time"], "weekday": SHORT_DAYS[weekday(f["date"])]})
         per.sort(key=lambda x: (x["date"], x["time"]))
         out = {"best": per[0] if per else None, "doctors": per, "today": ymd(now)}
@@ -375,7 +386,7 @@ class WebApp:
 
     async def h_notifications(self, request):
         acc = self.auth(request)
-        return web.json_response([{"id": n["id"], "text": n["text"], "read": bool(n["read"]), "at": n["createdAt"]} for n in self.appdb.notifications(acc["id"])])
+        return web.json_response([{"id": n["id"], "text": plain(n["text"]), "read": bool(n["read"]), "at": n["createdAt"]} for n in self.appdb.notifications(acc["id"])])
 
     async def h_notifications_read(self, request):
         acc = self.auth(request)
@@ -650,7 +661,7 @@ class WebApp:
     async def h_admin_catalog(self, request):
         self.auth(request, "admin")
         return web.json_response({
-            "reasons": [{"key": r["key"], "label": r["label"], "name": r["name"], "min": r["min"], "price": r["price"]} for r in self.clinic.reasons],
+            "reasons": [{"key": r["key"], "label": plain(r["label"]), "name": r["name"], "min": r["min"], "price": r["price"]} for r in self.clinic.reasons],
             "doctors": [{"key": d["doctor_key"], "name": d["doctor_name"], "bio": d.get("bio") or "", "hours": d.get("hours_text") or "",
                          "photo": self.portrait(d["doctor_key"])} for d in self.doctors()],
             "loyalty": loyalty_rule(self.appdb)})

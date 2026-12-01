@@ -118,3 +118,9 @@ section > h2 { margin-bottom: 12px; }
 .install-tip { margin-top: 16px; padding: 12px 14px; border-radius: var(--r-sm); background: var(--accent-soft); font-size: .9rem; }
 .skeleton { height: 160px; border-radius: var(--r-lg); background: var(--line); opacity: .5; margin-top: 16px; }
 main:focus, main:focus-visible { outline: none; }
+
+/* line icons in place of emojis */
+.ico { width: 1.15em; height: 1.15em; vertical-align: -.2em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.done-mark .ico { width: 36px; height: 36px; stroke-width: 2; }
+.stamps .ico { width: 18px; height: 18px; }
+.reward .ico, .small .ico { color: var(--gold-d); }
