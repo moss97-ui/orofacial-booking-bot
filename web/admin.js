@@ -5,13 +5,19 @@
   const main = $("#main");
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const DAYS = ["Կիրակի", "Երկուշաբթի", "Երեքշաբթի", "Չորեքշաբթի", "Հինգշաբթի", "Ուրբաթ", "Շաբաթ"];
+  const DSHORT = ["Կիր", "Երկ", "Երք", "Չրք", "Հնգ", "Ուրբ", "Շբթ"];
   const MONTHS_OF = ["հունվարի", "փետրվարի", "մարտի", "ապրիլի", "մայիսի", "հունիսի", "հուլիսի", "օգոստոսի", "սեպտեմբերի", "հոկտեմբերի", "նոյեմբերի", "դեկտեմբերի"];
-  const longDay = (d) => { const o = new Date(d + "T12:00:00"); return DAYS[o.getDay()] + ", " + o.getDate() + " " + MONTHS_OF[o.getMonth()]; };
+  const dObj = (d) => new Date(d + "T12:00:00");
+  const longDay = (d) => { const o = dObj(d); return DAYS[o.getDay()] + ", " + o.getDate() + " " + MONTHS_OF[o.getMonth()]; };
+  const shortDay = (d) => { const o = dObj(d); return o.getDate() + " " + MONTHS_OF[o.getMonth()]; };
   const today = () => { const n = new Date(); return new Date(n.getTime() - n.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
-  const addDays = (d, n) => { const o = new Date(d + "T12:00:00"); o.setDate(o.getDate() + n); return o.toISOString().slice(0, 10); };
+  const addDays = (d, n) => { const o = dObj(d); o.setDate(o.getDate() + n); return o.toISOString().slice(0, 10); };
+  const monday = (d) => { const w = dObj(d).getDay(); return addDays(d, w === 0 ? -6 : 1 - w); };
+  const initials = (n) => String(n || "").split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "—";
   let token = null;
   try { token = sessionStorage.getItem("of_admin"); } catch { /* blocked */ }
   let clinic = null;
+  const state = { day: null, page: 1, scheduleFrom: null };
 
   async function api(path, opts = {}) {
     const headers = {};
@@ -22,7 +28,7 @@
     let data = {};
     try { data = await res.json(); } catch { /* empty */ }
     if (res.status === 401 && !path.endsWith("/login")) { setToken(null); showLogin(); }
-    if (!res.ok) throw new Error(data.error || "Կապի խնդիր։");
+    if (!res.ok) throw new Error(data.error || "Կապի խնդիր։ Փորձեք կրկին։");
     return data;
   }
   function setToken(t) { token = t; try { t ? sessionStorage.setItem("of_admin", t) : sessionStorage.removeItem("of_admin"); } catch { /* blocked */ } }
@@ -39,14 +45,15 @@
   const docName = (k) => (clinic.doctors.find((d) => d.key === k) || {}).name || k;
   const docOptions = (sel = "", any = false) => (any ? `<option value="">Բոլոր բժիշկները</option>` : "") +
     clinic.doctors.map((d) => `<option value="${esc(d.key)}" ${d.key === sel ? "selected" : ""}>${esc(d.name)}</option>`).join("");
+  const srcTag = (b) => `<span class="tag">${b.source === "app" ? "Հավելված" : "Telegram"}</span>`;
 
   function bookingRows(list, { day = true, decide = false } = {}) {
     if (!list.length) return `<p class="empty">Այստեղ դեռ ոչինչ չկա։</p>`;
     return `<table class="t"><thead><tr>${day ? "<th>Օր</th>" : ""}<th>Ժամ</th><th>Պացիենտ</th><th>Բժիշկ / ծառայություն</th><th>Կարգավիճակ</th>${decide ? "<th></th>" : ""}</tr></thead><tbody>
       ${list.map((b) => `<tr>${day ? `<td class="n">${esc(b.date)}</td>` : ""}<td class="n">${esc(b.time)}–${esc(b.end)}</td>
-        <td><b>${esc(b.patient)}</b><br><a href="tel:${esc(b.phone)}">${esc(b.phone)}</a><div class="src">${b.source === "app" ? "📱 հավելված" : "✈️ Telegram"}${b.discount ? " · 🎁 " + esc(b.discount) : ""}</div></td>
+        <td><b>${esc(b.patient)}</b>${srcTag(b)}<br><a href="tel:${esc(b.phone)}">${esc(b.phone)}</a>${b.discount ? `<div class="src">Զեղչ՝ ${esc(b.discount)}</div>` : ""}</td>
         <td>${esc(b.doctor)}<br><span class="muted small">${esc(b.service)}</span></td>
-        <td><span class="pill ${esc(b.status)}">${esc(b.status_text)}</span>${b.confirmed ? `<div class="src">✓ հաստատել է, որ կգա</div>` : ""}</td>
+        <td><span class="pill ${esc(b.status)}">${esc(b.status_text)}</span>${b.confirmed ? `<div class="src">Հաստատել է, որ կգա</div>` : ""}</td>
         ${decide ? `<td><div class="acts">${b.status === "pending" ? `<button class="btn small" data-ok="${esc(b.id)}">Հաստատել</button><button class="btn small danger" data-no="${esc(b.id)}">Մերժել</button>` : ""}</div></td>` : ""}</tr>`).join("")}
       </tbody></table>`;
   }
@@ -55,27 +62,191 @@
       const id = b.dataset.ok || b.dataset.no, ok = !!b.dataset.ok;
       if (!ok && !confirm("Մերժե՞լ հայտը։ Պացիենտը կտեղեկացվի։")) return;
       b.disabled = true;
-      try { await api(`/api/admin/bookings/${encodeURIComponent(id)}/${ok ? "approve" : "reject"}`, { body: {} }); toast(ok ? "Հաստատված է․ պացիենտը տեղեկացվել է։" : "Մերժված է։"); after(); }
+      try { await api(`/api/admin/bookings/${encodeURIComponent(id)}/${ok ? "approve" : "reject"}`, { body: {} }); toast(ok ? "Հաստատված է․ պացիենտը տեղեկացվել է։" : "Մերժված է։"); refreshBadges(); after(); }
       catch (e) { b.disabled = false; toast(e.message); }
     });
   }
 
-  // ---------------------------------------------------------------- sections
+  // ---------------------------------------------------------------- small charts (drawn as SVG, gold)
+  function spark(values, id) {
+    const w = 220, h = 48, n = values.length, max = Math.max(1, ...values);
+    const pts = values.map((v, i) => [Math.round((i / Math.max(1, n - 1)) * w * 10) / 10, Math.round((h - 4 - (v / max) * (h - 10)) * 10) / 10]);
+    // smooth line through the points
+    let d = `M${pts[0][0]},${pts[0][1]}`;
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], mx = (x0 + x1) / 2;
+      d += ` C${mx},${y0} ${mx},${y1} ${x1},${y1}`;
+    }
+    return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="g${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C8A96A" stop-opacity=".32"/><stop offset="1" stop-color="#C8A96A" stop-opacity="0"/></linearGradient></defs>
+      <path d="${d} L${w},${h} L0,${h} Z" fill="url(#g${id})"/><path d="${d}" fill="none" stroke="#C8A96A" stroke-width="2.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+  }
+  function trend(now, before, what) {
+    if (!before && !now) return `<span class="trend flat">—</span>`;
+    if (!before) return `<span class="trend up" title="${esc(what)}">նոր</span>`;
+    const p = Math.round(((now - before) / before) * 100);
+    if (p === 0) return `<span class="trend flat" title="${esc(what)}">0%</span>`;
+    return `<span class="trend ${p > 0 ? "up" : "down"}" title="${esc(what)}">${p > 0 ? "↑" : "↓"} ${Math.abs(p)}%</span>`;
+  }
+  const ICON = {
+    cal: `<svg viewBox="0 0 24 24"><path d="M7 3v3M17 3v3M4 9h16M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM8.5 14l2.3 2.3 4.7-4.6"/></svg>`,
+    clock: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>`,
+    tooth: `<svg viewBox="0 0 24 24"><path d="M7.2 4c-2 0-3.7 1.6-3.7 4.1 0 2.4 1.4 3.7 1.9 6 .5 2.6.9 6 2.4 6 1.4 0 1.5-3.9 2.3-5.5.5-1 2.7-1 3.2 0 .8 1.6.9 5.5 2.3 5.5 1.5 0 1.9-3.4 2.4-6 .5-2.3 1.9-3.6 1.9-6C20.5 5.6 18.8 4 16.8 4c-1.9 0-2.9 1-4.8 1S9.1 4 7.2 4z"/></svg>`,
+    star: `<svg viewBox="0 0 24 24"><path d="m12 3.8 2.5 5.1 5.6.8-4.05 3.95.95 5.6L12 16.6l-5 2.65.95-5.6L3.9 9.7l5.6-.8z"/></svg>`,
+    bolt: `<svg viewBox="0 0 24 24"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg>`,
+    block: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></svg>`,
+    ticket: `<svg viewBox="0 0 24 24"><path d="M4 8.5V6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2.5a2.5 2.5 0 0 0 0 5V18a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4.5a2.5 2.5 0 0 0 0-5zM9.5 14.5l5-5"/></svg>`,
+    photo: `<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17 5-4.5 4 3.5 2.5-2 4.5 3.5"/></svg>`,
+    price: `<svg viewBox="0 0 24 24"><path d="M3.5 12.5 11.5 4.5h7a1 1 0 0 1 1 1v7l-8 8a1.4 1.4 0 0 1-2 0l-6-6a1.4 1.4 0 0 1 0-2z"/><circle cx="15.5" cy="8.5" r="1.4"/></svg>`,
+  };
+
+  // ---------------------------------------------------------------- overview
+  function greeting() {
+    const h = new Date().getHours();
+    return h < 12 ? "Բարի լույս" : h < 18 ? "Բարի օր" : "Բարի երեկո";
+  }
   async function overview() {
     const o = await api("/api/admin/overview"), s = o.stats;
-    main.innerHTML = `<h1>Ամփոփում</h1>
-      <div class="stats">
-        <div class="stat"><b>${s.today}</b><span>այց այսօր</span></div>
-        <div class="stat ${s.pending ? "hot" : ""}"><b>${s.pending}</b><span>սպասող հայտ</span></div>
-        <div class="stat"><b>${s.week}</b><span>այց առաջիկա 7 օրում</span></div>
-        <div class="stat"><b>${s.rating ?? "—"}</b><span>միջին գնահատական (${s.ratings})</span></div>
-        <div class="stat"><b>${s.month_requests}</b><span>հայտ այս ամիս, որից ${s.month_app}-ը՝ հավելվածից</span></div>
-        <div class="stat"><b>${s.accounts}</b><span>պացիենտ հավելվածում</span></div>
+    if (!state.day) state.day = today();
+    const n = o.next;
+    const dist = o.rating_dist || [0, 0, 0, 0, 0], dmax = Math.max(1, ...dist);
+    main.innerHTML = `
+      <div class="hello"><div><h1>${greeting()}</h1><p>Ահա թե ինչ է կատարվում կլինիկայում այսօր։</p></div>
+        <span class="datechip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v3M17 3v3M4 9h16M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/></svg>${esc(longDay(today()))}</span></div>
+      <div class="cards4">
+        <div class="stat"><div class="stat-h"><span class="ico">${ICON.cal}</span><span>Այսօրվա այցեր</span></div>
+          <div class="stat-v"><b>${s.today}</b>${trend(s.week, s.week_prev, "Առաջիկա 7 օրվա այցերը՝ նախորդ 7 օրվա համեմատ")}</div>
+          <small>${s.week} այց առաջիկա 7 օրում</small>${spark(o.daily.map((x) => x.count), 1)}</div>
+        <div class="stat"><div class="stat-h"><span class="ico">${ICON.clock}</span><span>Սպասող հայտեր</span></div>
+          <div class="stat-v"><b>${s.pending}</b></div>
+          <small>${s.pending ? "սպասում են Ձեր պատասխանին" : "բոլոր հայտերին պատասխանված է"}</small>
+          ${s.pending ? `<a class="more" href="#" id="toPending">Պատասխանել</a>` : ""}</div>
+        <div class="stat"><div class="stat-h"><span class="ico">${ICON.tooth}</span><span>Կայացած այցեր</span></div>
+          <div class="stat-v"><b>${s.done_month}</b>${trend(s.done_month, s.done_prev_month, "Այս ամիս՝ նախորդ ամսվա համեմատ")}</div>
+          <small>այս ամիս</small>${spark(o.done_daily.map((x) => x.count), 2)}</div>
+        <div class="stat"><div class="stat-h"><span class="ico">${ICON.star}</span><span>Միջին գնահատական</span></div>
+          <div class="stat-v"><b>${s.rating ?? "—"}</b>${s.ratings ? `<span class="trend flat">${s.ratings} գնահատական</span>` : ""}</div>
+          <small>${s.accounts} պացիենտ հավելվածում</small>
+          <div class="bars" title="Գնահատականներ՝ 1-ից 5 աստղ" aria-label="Գնահատականների բաշխում">${dist.map((c, i) => `<i class="${c ? "" : "lo"}" style="height:${Math.max(8, Math.round((c / dmax) * 100))}%" title="${i + 1} աստղ՝ ${c}"></i>`).join("")}</div></div>
       </div>
-      <div class="sec"><h2>Սպասող հայտեր</h2>${bookingRows(o.pending, { decide: true })}</div>
-      <div class="sec"><h2>Այսօր՝ ${esc(longDay(today()))}</h2>${bookingRows(o.today, { day: false })}</div>`;
-    bindDecide(overview);
+      <div class="grid2c">
+        <section class="panel" id="apptPanel">
+          <div class="sec-h">${ICON.cal}<h2>Այցերի ակնարկ</h2><a class="all" href="#schedule">Ամբողջ գրաֆիկը</a></div>
+          <div id="days"></div><div id="appts"></div>
+        </section>
+        <aside>
+          <section class="nextc" aria-label="Հաջորդ այցը">
+            <svg class="cal" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v3M17 3v3M4 9h16M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM8.5 14l2.3 2.3 4.7-4.6"/></svg>
+            <p class="lbl">Հաջորդ այցը</p>
+            ${n ? `<p class="t">${esc(n.time)}</p><p>${esc(n.date === today() ? "Այսօր" : longDay(n.date))} · <b>${esc(n.doctor)}</b></p>
+              <p><b>${esc(n.patient)}</b> · ${esc(n.service)}</p>
+              <a class="btn small" href="#" id="nextGo">Մանրամասներ</a>`
+              : `<p class="t" style="font-size:1.6rem">Առաջիկա այցեր չկան</p><p>Նոր հայտերը կհայտնվեն այստեղ։</p>`}
+          </section>
+          <section class="panel quick"><div class="sec-h">${ICON.bolt}<h2>Արագ գործողություններ</h2></div>
+            <div class="qa-grid">
+              <a class="qa" href="#blocks">${ICON.block}Փակել ժամ</a>
+              <a class="qa" href="#promos">${ICON.ticket}Նոր պրոմոկոդ</a>
+              <a class="qa" href="#photos">${ICON.photo}Ավելացնել լուսանկար</a>
+              <a class="qa" href="#catalog">${ICON.price}Գներ և բժիշկներ</a>
+            </div></section>
+        </aside>
+      </div>`;
+    const tp = $("#toPending");
+    if (tp) tp.onclick = (e) => { e.preventDefault(); const p = o.pending[0]; state.day = p.date; state.page = 1; drawDays(); loadDay(); $("#apptPanel").scrollIntoView({ behavior: "smooth" }); };
+    const ng = $("#nextGo");
+    if (ng) ng.onclick = (e) => { e.preventDefault(); state.day = n.date; state.page = 1; drawDays(); loadDay(); $("#apptPanel").scrollIntoView({ behavior: "smooth" }); };
+    drawDays(); loadDay();
   }
+
+  function drawDays() {
+    const start = monday(state.day), t = today();
+    $("#days").innerHTML = `<div class="days"><button class="arrow" type="button" id="wPrev" aria-label="Նախորդ շաբաթ">‹</button>
+      ${Array.from({ length: 7 }, (_, i) => addDays(start, i)).map((d) => `<button type="button" class="day ${d === state.day ? "on" : ""} ${d === t ? "today" : ""}" data-d="${d}" aria-pressed="${d === state.day}">
+        <small>${DSHORT[dObj(d).getDay()]}</small><b>${Number(d.slice(8))}</b></button>`).join("")}
+      <button class="arrow" type="button" id="wNext" aria-label="Հաջորդ շաբաթ">›</button></div>`;
+    $("#wPrev").onclick = () => { state.day = addDays(state.day, -7); state.page = 1; drawDays(); loadDay(); };
+    $("#wNext").onclick = () => { state.day = addDays(state.day, 7); state.page = 1; drawDays(); loadDay(); };
+    $("#days").querySelectorAll("[data-d]").forEach((b) => b.onclick = () => { state.day = b.dataset.d; state.page = 1; drawDays(); loadDay(); });
+  }
+
+  const PER = 5;
+  async function loadDay() {
+    const box = $("#appts");
+    if (!box) return;
+    let r;
+    try { r = await api(`/api/admin/bookings?from=${state.day}&days=1`); } catch (e) { box.innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+    const all = r.bookings.filter((b) => b.status !== "rejected");
+    const pages = Math.max(1, Math.ceil(all.length / PER));
+    state.page = Math.min(state.page, pages);
+    const list = all.slice((state.page - 1) * PER, state.page * PER);
+    if (!all.length) { box.innerHTML = `<p class="none">${esc(longDay(state.day))}՝ այցեր չկան։</p>`; return; }
+    box.innerHTML = `<table class="appt"><thead><tr><th>Պացիենտ</th><th>Բժիշկ և ծառայություն</th><th>Ժամ</th><th>Կարգավիճակ</th><th><span class="sr">Գործողություն</span></th></tr></thead><tbody>
+      ${list.map((b) => `<tr>
+        <td><div class="who"><span class="pav" aria-hidden="true">${esc(initials(b.patient))}</span><span><b>${esc(b.patient)}</b><small>${esc(b.phone)} ${srcTag(b)}</small></span></div></td>
+        <td class="ds"><b>${esc(b.doctor)}</b><small>${esc(b.service)}</small></td><td class="n">${esc(b.time)}</td>
+        <td class="st"><span class="pill ${esc(b.status)}">${esc(b.status_text)}</span></td>
+        <td class="act"><div class="menu-wrap"><button class="kebab" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Գործողություններ՝ ${esc(b.patient)}" data-m="${esc(b.id)}">⋮</button>
+          <div class="menu hidden" role="menu">
+            ${b.status === "pending" ? `<button role="menuitem" data-ok="${esc(b.id)}">Հաստատել</button><button role="menuitem" class="danger" data-no="${esc(b.id)}">Մերժել</button>` : ""}
+            <a role="menuitem" href="tel:${esc(b.phone)}">Զանգահարել</a>
+          </div></div></td></tr>`).join("")}</tbody></table>
+      <div class="foot"><span>Ցուցադրված է ${list.length}-ը ${all.length}-ից</span>
+        ${pages > 1 ? `<div class="pager"><button type="button" data-p="${state.page - 1}" ${state.page === 1 ? "disabled" : ""} aria-label="Նախորդ էջ">‹</button>
+          ${Array.from({ length: pages }, (_, i) => `<button type="button" class="${i + 1 === state.page ? "on" : ""}" data-p="${i + 1}">${i + 1}</button>`).join("")}
+          <button type="button" data-p="${state.page + 1}" ${state.page === pages ? "disabled" : ""} aria-label="Հաջորդ էջ">›</button></div>` : ""}</div>`;
+    box.querySelectorAll("[data-p]").forEach((b) => b.onclick = () => { state.page = Number(b.dataset.p); loadDay(); });
+    box.querySelectorAll("[data-m]").forEach((k) => k.onclick = (e) => {
+      e.stopPropagation();
+      const m = k.nextElementSibling, open = m.classList.contains("hidden");
+      closeMenus();
+      if (open) { m.classList.remove("hidden"); k.setAttribute("aria-expanded", "true"); m.querySelector("button, a").focus(); }
+    });
+    bindDecide(loadDay);
+  }
+  function closeMenus() {
+    document.querySelectorAll(".menu").forEach((m) => m.classList.add("hidden"));
+    document.querySelectorAll(".kebab").forEach((k) => k.setAttribute("aria-expanded", "false"));
+  }
+  document.addEventListener("click", closeMenus);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeMenus(); $("#results").classList.add("hidden"); } });
+
+  // ---------------------------------------------------------------- top bar: search and pending badges
+  let qTimer = null;
+  $("#q").addEventListener("input", () => {
+    clearTimeout(qTimer);
+    const q = $("#q").value.trim(), box = $("#results");
+    if (q.length < 2) { box.classList.add("hidden"); return; }
+    qTimer = setTimeout(async () => {
+      let hits = [];
+      try { hits = await api("/api/admin/search?q=" + encodeURIComponent(q)); } catch { /* shown as empty */ }
+      box.innerHTML = hits.length ? hits.map((b) => `<a href="#" data-d="${esc(b.date)}"><span class="pav" aria-hidden="true">${esc(initials(b.patient))}</span>
+        <span class="grow"><b>${esc(b.patient)}</b> <span class="muted small">${esc(b.phone)}</span><br><span class="small">${esc(shortDay(b.date))}, ${esc(b.time)} · ${esc(b.doctor)}</span></span>
+        <span class="pill ${esc(b.status)}">${esc(b.status_text)}</span></a>`).join("") : `<p>Ոչինչ չի գտնվել «${esc(q)}» հարցմամբ։</p>`;
+      box.classList.remove("hidden");
+      box.querySelectorAll("[data-d]").forEach((a) => a.onclick = (e) => {
+        e.preventDefault(); box.classList.add("hidden"); $("#q").value = "";
+        state.day = a.dataset.d; state.page = 1;
+        if (location.hash === "#overview" || !location.hash) { drawDays(); loadDay(); $("#apptPanel").scrollIntoView({ behavior: "smooth" }); }
+        else location.hash = "#overview";
+      });
+    }, 220);
+  });
+  document.addEventListener("click", (e) => { if (!e.target.closest(".search")) $("#results").classList.add("hidden"); });
+
+  async function refreshBadges() {
+    try {
+      const o = await api("/api/admin/overview");
+      const n = o.stats.pending;
+      for (const id of ["pendBadge", "bellCount"]) { const b = $("#" + id); b.textContent = n; b.classList.toggle("hidden", !n); }
+      $("#bell").setAttribute("aria-label", n ? `Սպասող հայտեր՝ ${n}` : "Սպասող հայտեր չկան");
+    } catch { /* not signed in */ }
+  }
+  $("#bell").onclick = (e) => {
+    e.preventDefault();
+    location.hash = "#overview";
+    setTimeout(() => { const t = $("#toPending"); if (t) t.click(); }, 400);
+  };
 
   async function schedule(from = today(), doctor = "") {
     const r = await api(`/api/admin/bookings?from=${from}&days=7${doctor ? "&doctor=" + encodeURIComponent(doctor) : ""}`);
@@ -207,8 +378,9 @@
     const k = (location.hash || "#overview").slice(1);
     const fn = SECTIONS[k] || overview;
     document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + (SECTIONS[k] ? k : "overview")));
-    main.innerHTML = `<p class="muted">Բեռնվում է…</p>`;
+    main.innerHTML = `<p class="muted" style="padding:24px 4px">Բեռնվում է…</p>`;
     try { await fn(); } catch (e) { if (token) main.innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+    refreshBadges();
   }
   async function start() {
     $("#login").classList.add("hidden"); $("#shell").classList.remove("hidden");

@@ -524,11 +524,54 @@ class WebApp:
         pending = sorted([x for x in rows if x["status"] == "pending" and (parse_ms(x["expires_at"]) or 0) > now], key=lambda x: x["slot_start"])
         ratings = [int(x["rating"]) for x in rows if int(x.get("rating") or 0)]
         month = [x for x in rows if x["createdAt"] and x["createdAt"][:7] == today[:7] and x["status"] not in ("conflict", "failed")]
+        # Trends for the stat cards
+        def day_of(x):
+            return (x["slot_start"] or "")[:10]
+        daily = []
+        for i in range(-13, 1):
+            d = ymd(now + i * DAY)
+            daily.append({"date": d, "count": len([x for x in live if day_of(x) == d])})
+        week_prev = [x for x in live if ymd(now - 7 * DAY) <= day_of(x) < today]
+        last_month = ymd(at(today[:8] + "01", "12:00") - DAY)[:7]
+        done = [x for x in rows if x["status"] == "approved" and (parse_ms(x["slot_end"]) or 0) < now]
+        done_month = [x for x in done if day_of(x)[:7] == today[:7]]
+        # last month up to the same day of the month, so the comparison is fair early in the month
+        done_prev = [x for x in done if day_of(x)[:7] == last_month and day_of(x)[8:10] <= today[8:10]]
+        done_daily = []
+        for i in range(-13, 1):
+            d = ymd(now + i * DAY)
+            done_daily.append({"date": d, "count": len([x for x in done if day_of(x) == d])})
+        upcoming = sorted([x for x in live if (parse_ms(x["slot_start"]) or 0) > now], key=lambda x: x["slot_start"])
         return web.json_response({
             "today": [self.admin_row(x, now) for x in todays], "pending": [self.admin_row(x, now) for x in pending],
-            "stats": {"today": len(todays), "week": len(week), "pending": len(pending), "accounts": self.appdb.count_accounts(),
+            "next": self.admin_row(upcoming[0], now) if upcoming else None,
+            "daily": daily, "done_daily": done_daily,
+            "rating_dist": [len([r for r in ratings if r == k]) for k in range(1, 6)],
+            "stats": {"today": len(todays), "week": len(week), "week_prev": len(week_prev), "pending": len(pending),
+                      "accounts": self.appdb.count_accounts(),
                       "rating": round(sum(ratings) / len(ratings), 1) if ratings else None, "ratings": len(ratings),
+                      "done_month": len(done_month), "done_prev_month": len(done_prev),
                       "month_requests": len(month), "month_app": len([x for x in month if x.get("source") == "app"])}})
+
+    async def h_admin_search(self, request):
+        """Patients and bookings by name or phone, newest first (top bar search)."""
+        self.auth(request, "admin")
+        q = re.sub(r"\s+", " ", request.query.get("q", "")).strip().lower()
+        if len(q) < 2:
+            return web.json_response([])
+        digits = re.sub(r"\D", "", q)
+        now = now_ms()
+        hits = []
+        for x in sorted(self.db.all_requests(), key=lambda x: x["slot_start"] or "", reverse=True):
+            if x["status"] in ("conflict", "failed"):
+                continue
+            name = (x.get("patient_full_name") or x.get("patient_name") or "").lower()
+            phone = re.sub(r"\D", "", x.get("patient_phone") or "")
+            if q in name or (len(digits) >= 3 and digits in phone):
+                hits.append(self.admin_row(x, now))
+            if len(hits) >= 12:
+                break
+        return web.json_response(hits)
 
     async def h_admin_bookings(self, request):
         self.auth(request, "admin")
@@ -761,7 +804,7 @@ class WebApp:
         g("/api/notifications", self.h_notifications); p("/api/notifications/read", self.h_notifications_read)
         p("/api/book", self.h_book)
         p("/api/bookings/{rid}/cancel", self.h_cancel); p("/api/bookings/{rid}/confirm", self.h_confirm); p("/api/bookings/{rid}/rate", self.h_rate)
-        p("/api/admin/login", self.h_admin_login); g("/api/admin/overview", self.h_admin_overview); g("/api/admin/bookings", self.h_admin_bookings)
+        p("/api/admin/login", self.h_admin_login); g("/api/admin/overview", self.h_admin_overview); g("/api/admin/search", self.h_admin_search); g("/api/admin/bookings", self.h_admin_bookings)
         p("/api/admin/bookings/{rid}/{verb:approve|reject}", self.h_admin_decide)
         g("/api/admin/blocks", self.h_admin_blocks); p("/api/admin/blocks", self.h_admin_block); dl("/api/admin/blocks/{doctor}/{eid}", self.h_admin_unblock)
         g("/api/admin/catalog", self.h_admin_catalog); p("/api/admin/catalog", self.h_admin_catalog_save)

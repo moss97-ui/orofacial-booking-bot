@@ -180,6 +180,13 @@ async def test_dashboard(app):
     rid = (await j(await a.c.post("/api/book", headers=h, json={"doctor": "aram", "reason": "consult", "date": day, "time": times[0]})))["id"]
     ov = await j(await a.c.get("/api/admin/overview", headers=adm))
     assert ov["stats"]["pending"] == 1 and ov["pending"][0]["source"] == "app" and ov["pending"][0]["phone"] == "+37491123456"
+    assert len(ov["daily"]) == 14 and len(ov["done_daily"]) == 14 and len(ov["rating_dist"]) == 5
+    assert ov["next"]["id"] == rid and "week_prev" in ov["stats"] and "done_prev_month" in ov["stats"]
+    # top-bar search: by name or phone digits; needs the staff sign-in
+    await j(await a.c.get("/api/admin/search", params={"q": "Աննա"}), 401)
+    assert [x["id"] for x in await j(await a.c.get("/api/admin/search", headers=adm, params={"q": "Աննա"}))] == [rid]
+    assert [x["id"] for x in await j(await a.c.get("/api/admin/search", headers=adm, params={"q": "123456"}))] == [rid]
+    assert await j(await a.c.get("/api/admin/search", headers=adm, params={"q": "Ռուբեն"})) == []
     await j(await a.c.post(f"/api/admin/bookings/{rid}/reject", headers=adm))
     assert a.db.get_request(rid)["status"] == "rejected"
     notes = await j(await a.c.get("/api/notifications", headers=h))
