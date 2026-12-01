@@ -31,6 +31,7 @@ class Settings:
     log_level: str
     web_app: bool = True
     admin_password: str = ""
+    reception_password: str = ""
     uploads_dir: str = "data/uploads"
 
 
@@ -65,6 +66,7 @@ def load_settings() -> Settings:
         log_level=os.environ.get("LOG_LEVEL", "INFO"),
         # Patient app + staff dashboard on PORT (polling mode). WEB_APP=0 turns it off.
         web_app=os.environ.get("WEB_APP", "1") not in ("0", "false", "no"),
-        admin_password=os.environ.get("ADMIN_PASSWORD", ""),
+        admin_password=os.environ.get("ADMIN_PASSWORD", "") or os.environ.get("DIRECTOR_PASSWORD", ""),
+        reception_password=os.environ.get("RECEPTION_PASSWORD", ""),
         uploads_dir=os.environ.get("UPLOADS_DIR", str(Path(os.environ.get("DATABASE_PATH", "data/bot.sqlite3")).parent / "uploads")),
     )

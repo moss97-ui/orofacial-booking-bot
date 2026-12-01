@@ -6,6 +6,8 @@ notifications  messages for app patients (what a Telegram patient would get as a
 promos         promo codes.
 photos         photos uploaded by staff (doctor portraits, work, the clinic).
 settings       values staff change in the dashboard (prices, bios, loyalty rule).
+erp            clinic management records (cleaning, sterilization, equipment, stock, finance, staff, ...), one JSON row each.
+audit          who changed what in the dashboard.
 """
 from __future__ import annotations
 
@@ -35,6 +37,13 @@ CREATE TABLE IF NOT EXISTS photos (
   createdAt TEXT
 );
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS erp (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, data TEXT NOT NULL, createdAt TEXT, updatedAt TEXT, by TEXT DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_erp_kind ON erp (kind, id);
+CREATE TABLE IF NOT EXISTS audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, role TEXT, who TEXT DEFAULT '', action TEXT, kind TEXT, ref TEXT DEFAULT '', info TEXT DEFAULT ''
+);
 """
 
 
@@ -164,3 +173,38 @@ class AppDB:
     def put(self, key, value):
         self._exec("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                    (key, json.dumps(value, ensure_ascii=False)))
+
+    # --- clinic management records ----------------------------------------------------
+    @staticmethod
+    def _erp(r):
+        d = json.loads(r["data"])
+        d.update(id=r["id"], created=r["createdAt"], updated=r["updatedAt"], by=r["by"])
+        return d
+
+    def erp_list(self, kind, limit=2000):
+        return [self._erp(r) for r in self._rows("SELECT * FROM erp WHERE kind = ? ORDER BY id DESC LIMIT ?", (kind, int(limit)))]
+
+    def erp_get(self, kind, rid):
+        r = self._rows("SELECT * FROM erp WHERE kind = ? AND id = ?", (kind, int(rid)))
+        return self._erp(r[0]) if r else None
+
+    def erp_save(self, kind, data, rid=None, by=""):
+        now = self.stamp()
+        clean = {k: v for k, v in data.items() if k not in ("id", "created", "updated", "by")}
+        if rid:
+            self._exec("UPDATE erp SET data = ?, updatedAt = ?, by = ? WHERE kind = ? AND id = ?",
+                       (json.dumps(clean, ensure_ascii=False), now, by, kind, int(rid)))
+            return int(rid)
+        cur = self._exec("INSERT INTO erp (kind, data, createdAt, updatedAt, by) VALUES (?, ?, ?, ?, ?)",
+                         (kind, json.dumps(clean, ensure_ascii=False), now, now, by))
+        return cur.lastrowid
+
+    def erp_delete(self, kind, rid):
+        self._exec("DELETE FROM erp WHERE kind = ? AND id = ?", (kind, int(rid)))
+
+    def log(self, role, who, action, kind, ref="", info=""):
+        self._exec("INSERT INTO audit (at, role, who, action, kind, ref, info) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                   (self.stamp(), role, who[:60], action, kind, str(ref), info[:300]))
+
+    def audit(self, limit=300):
+        return self._rows("SELECT * FROM audit ORDER BY id DESC LIMIT ?", (int(limit),))

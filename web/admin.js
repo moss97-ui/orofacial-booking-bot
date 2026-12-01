@@ -14,8 +14,8 @@
   const addDays = (d, n) => { const o = dObj(d); o.setDate(o.getDate() + n); return o.toISOString().slice(0, 10); };
   const monday = (d) => { const w = dObj(d).getDay(); return addDays(d, w === 0 ? -6 : 1 - w); };
   const initials = (n) => String(n || "").split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "—";
-  let token = null;
-  try { token = sessionStorage.getItem("of_admin"); } catch { /* blocked */ }
+  let token = null, staffName = "", role = "";
+  try { token = sessionStorage.getItem("of_admin"); staffName = sessionStorage.getItem("of_admin_name") || ""; } catch { /* blocked */ }
   let clinic = null;
   const state = { day: null, page: 1, scheduleFrom: null };
 
@@ -23,6 +23,7 @@
     const headers = {};
     if (!(opts.body instanceof FormData)) headers["Content-Type"] = "application/json";
     if (token) headers.Authorization = "Bearer " + token;
+    if (staffName) headers["X-Staff-Name"] = encodeURIComponent(staffName);
     const res = await fetch(path, { method: opts.method || (opts.body ? "POST" : "GET"), headers,
       body: opts.body instanceof FormData ? opts.body : opts.body ? JSON.stringify(opts.body) : undefined });
     let data = {};
@@ -37,10 +38,12 @@
 
   $("#loginForm").onsubmit = async (e) => {
     e.preventDefault();
-    try { const r = await api("/api/admin/login", { body: { password: $("#pw").value } }); setToken(r.token); $("#pw").value = ""; start(); }
+    staffName = $("#who").value.trim();
+    try { sessionStorage.setItem("of_admin_name", staffName); } catch { /* blocked */ }
+    try { const r = await api("/api/admin/login", { body: { password: $("#pw").value, name: staffName } }); setToken(r.token); $("#pw").value = ""; start(); }
     catch (err) { $("#loginErr").textContent = err.message; }
   };
-  $("#logout").onclick = () => { setToken(null); showLogin(); };
+  $("#logout").onclick = () => { setToken(null); role = ""; showLogin(); };
 
   const docName = (k) => (clinic.doctors.find((d) => d.key === k) || {}).name || k;
   const docOptions = (sel = "", any = false) => (any ? `<option value="">Բոլոր բժիշկները</option>` : "") +
@@ -146,9 +149,9 @@
           <section class="panel quick"><div class="sec-h">${ICON.bolt}<h2>Արագ գործողություններ</h2></div>
             <div class="qa-grid">
               <a class="qa" href="#blocks">${ICON.block}Փակել ժամ</a>
-              <a class="qa" href="#promos">${ICON.ticket}Նոր պրոմոկոդ</a>
-              <a class="qa" href="#photos">${ICON.photo}Ավելացնել լուսանկար</a>
-              <a class="qa" href="#catalog">${ICON.price}Գներ և բժիշկներ</a>
+              <a class="qa" href="#payments">${ICON.price}Ընդունել վճարում</a>
+              <a class="qa" href="#cleaning">${ICON.bolt}Մաքրման ցուցակ</a>
+              ${role === "director" ? `<a class="qa" href="#finance">${ICON.star}Ֆինանսներ</a>` : `<a class="qa" href="#tasks">${ICON.star}Առաջադրանքներ</a>`}
             </div></section>
         </aside>
       </div>`;
@@ -240,6 +243,9 @@
       const n = o.stats.pending;
       for (const id of ["pendBadge", "bellCount"]) { const b = $("#" + id); b.textContent = n; b.classList.toggle("hidden", !n); }
       $("#bell").setAttribute("aria-label", n ? `Սպասող հայտեր՝ ${n}` : "Սպասող հայտեր չկան");
+      const d = await api("/api/erp/dashboard");
+      const set = (id, v) => { const b = $("#" + id); b.textContent = v; b.classList.toggle("hidden", !v); };
+      set("alertBadge", d.alerts.length); set("cleanBadge", d.cleaning.left);
     } catch { /* not signed in */ }
   }
   $("#bell").onclick = (e) => {
@@ -374,8 +380,20 @@
   }
 
   const SECTIONS = { overview, schedule, blocks, catalog, promos, photos, reviews };
+  const DIRECTOR_ONLY = new Set(["catalog", "promos", "photos", "finance", "audit"]);
+  if (window.OF_ERP) Object.assign(SECTIONS, window.OF_ERP({ api, esc, toast, main, today, longDay, shortDay, addDays, dObj, initials,
+    role: () => role, name: () => staffName, clinic: () => clinic, docName, docOptions, bookingRows, bindDecide }));
+  function drawer(open) {
+    document.body.classList.toggle("nav-open", open);
+    $("#scrim").hidden = !open;
+    $("#menuBtn").setAttribute("aria-expanded", String(open));
+  }
+  $("#menuBtn").onclick = () => drawer(!document.body.classList.contains("nav-open"));
+  $("#scrim").onclick = () => drawer(false);
   async function route() {
-    const k = (location.hash || "#overview").slice(1);
+    drawer(false);
+    let k = (location.hash || "#overview").slice(1);
+    if (DIRECTOR_ONLY.has(k) && role !== "director") k = "overview";
     const fn = SECTIONS[k] || overview;
     document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + (SECTIONS[k] ? k : "overview")));
     main.innerHTML = `<p class="muted" style="padding:24px 4px">Բեռնվում է…</p>`;
@@ -385,6 +403,11 @@
   async function start() {
     $("#login").classList.add("hidden"); $("#shell").classList.remove("hidden");
     clinic = await api("/api/clinic");
+    const me = await api("/api/admin/me");
+    role = me.role;
+    document.body.classList.toggle("is-reception", role !== "director");
+    $("#meName").textContent = staffName || me.label;
+    $("#meRole").textContent = me.label;
     route();
   }
   window.addEventListener("hashchange", () => token && route());

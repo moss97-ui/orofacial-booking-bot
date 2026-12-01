@@ -156,11 +156,11 @@ async def run_polling_with_web(app, settings):
     from aiohttp import web as aioweb
 
     from .web import WebApp
-    webapp = WebApp(app.bot_data["clinic_bot"], app.bot_data["appdb"], settings.uploads_dir, settings.admin_password)
+    webapp = WebApp(app.bot_data["clinic_bot"], app.bot_data["appdb"], settings.uploads_dir, settings.admin_password, settings.reception_password)
     runner = aioweb.AppRunner(webapp.build(), access_log=None)
     await runner.setup()
     await aioweb.TCPSite(runner, "0.0.0.0", settings.port).start()
-    log.info("App on port %s (patients: /, staff: /admin%s)", settings.port, "" if settings.admin_password else " — set ADMIN_PASSWORD to enable")
+    log.info("App on port %s (patients: /, staff: /admin%s)", settings.port, "" if settings.admin_password or settings.reception_password else " — set ADMIN_PASSWORD to enable")
     async with app:
         await app.start()
         await app.updater.start_polling(allowed_updates=["message", "callback_query"])

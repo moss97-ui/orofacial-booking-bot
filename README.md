@@ -180,12 +180,33 @@ reminders), a loyalty card (every N-th visit with a discount) and promo codes.
 approve / reject, the week's schedule, blocking days or hours, prices / visit lengths / bios, the loyalty rule, promo
 codes, photos (doctor portraits, work, the clinic) and reviews.
 
+**Clinic management (ERP/CRM)** in the same dashboard, with two accounts:
+
+| Account | Password variable | Access |
+|---|---|---|
+| Director | `ADMIN_PASSWORD` | everything |
+| Reception / administrator | `RECEPTION_PASSWORD` | bookings and schedule, patients, cleaning, sterilization and waste logs, equipment and maintenance, stock and purchase requests, payments, shifts and leave requests, tasks, incidents and complaints. No expenses, finance reports, salaries, prices, promo codes, photos or the audit log. |
+
+Sections: Control (what needs attention today), Patients (everyone who booked by Telegram or the app, with visits,
+payments and notes such as allergies), Cleaning (daily checklist, schedule, log), Sterilization and medical waste,
+Equipment (inventory, service dates, repairs), Stock and purchasing (materials, in/out, purchase requests, suppliers),
+Tasks, Incidents and complaints, Payments (visits still to be paid, payment register), Finance and expenses
+(director), Staff (people, documents and licences, shifts, leave), Audit log (director). The module design follows
+the WonderNest ERP, adapted to a dental clinic.
+
+Everything is connected: patients and visits come from the bookings (Telegram and app); a payment picked from a
+visit fills in the patient, doctor, service and price; a doctor's approved leave closes those days in the booking
+calendar, so neither the app nor the Telegram bot offers them; stock movements update the balance; a finished
+service moves the equipment's next service date. Each change is recorded in the audit log with the name typed at
+sign-in.
+
 A request made in the app still goes to the doctor in Telegram with ✅ / ❌ buttons; it can also be approved in the
 dashboard. App patients get their answers as in-app notifications instead of Telegram messages.
 
 | Variable | Value |
 |---|---|
-| `ADMIN_PASSWORD` | a long password for `/admin` (without it the dashboard stays closed) |
+| `ADMIN_PASSWORD` | the director's password for `/admin` (without a password the dashboard stays closed) |
+| `RECEPTION_PASSWORD` | the reception / administrator password for `/admin` (limited access, see above) |
 | `WEB_APP` | `0` turns the app off (default: on) |
 | `UPLOADS_DIR` | where photos are stored (default: `uploads/` next to the database, i.e. on the volume) |
 

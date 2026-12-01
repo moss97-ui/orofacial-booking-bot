@@ -6,7 +6,7 @@ approve it in the dashboard. App patients have chat_id "web:<account id>"; whate
 Telegram is stored as an in-app notification instead (AppMessenger).
 
 Pages:  /        patient app (installable: "Add to Home Screen")
-        /admin   staff dashboard (password: ADMIN_PASSWORD)
+        /admin   staff dashboard and clinic management (ADMIN_PASSWORD: director, RECEPTION_PASSWORD: reception)
 """
 from __future__ import annotations
 
@@ -28,6 +28,7 @@ from .calendar_service import CalendarError
 from .router import norm_phone, valid_name
 from .slots import compute_available_dates, compute_free_slots
 from .texts import MONTHS, SHORT_DAYS
+from .erp_web import ErpApi
 from .timeutil import DAY, HOUR, MIN, at, hhmm, iso_utc, now_ms, parse_ms, start_of_day_iso, start_of_month_plus, valid_date, weekday, ymd
 
 log = logging.getLogger(__name__)
@@ -101,12 +102,13 @@ def loyalty_rule(appdb: AppDB) -> dict:
 
 # ----------------------------------------------------------------------------- the app
 class WebApp:
-    def __init__(self, bot: Bot, appdb: AppDB, uploads_dir: str | Path, admin_password: str = ""):
+    def __init__(self, bot: Bot, appdb: AppDB, uploads_dir: str | Path, admin_password: str = "", reception_password: str = ""):
         self.bot, self.appdb = bot, appdb
         self.clinic, self.db = bot.clinic, bot.db
         self.uploads = Path(uploads_dir)
         self.uploads.mkdir(parents=True, exist_ok=True)
-        self.admin_password = admin_password
+        self.admin_password = admin_password          # director: everything
+        self.reception_password = reception_password  # reception / administrator: bookings and daily operations
         self.fails: dict[str, tuple[int, float]] = {}
         self._next_cache: tuple[int, dict] | None = None
         apply_overrides(self.clinic, appdb)
@@ -154,6 +156,21 @@ class WebApp:
                 raise web.HTTPUnauthorized(text='{"error":"Մուտք գործեք նորից։"}', content_type="application/json")
             return acc
         return tok
+
+    def staff(self, request, director=False) -> str:
+        """Role of the signed-in staff member: 'director' or 'reception'. director=True refuses reception."""
+        h = request.headers.get("Authorization", "")
+        tok = self.appdb.token(h[7:] if h.startswith("Bearer ") else "")
+        if not tok or tok["kind"] not in ("admin", "reception"):
+            raise web.HTTPUnauthorized(text='{"error":"Մուտք գործեք նորից։"}', content_type="application/json")
+        role = "director" if tok["kind"] == "admin" else "reception"
+        if director and role != "director":
+            raise web.HTTPForbidden(text='{"error":"Այս բաժինը հասանելի է միայն տնօրենին։"}', content_type="application/json")
+        return role
+
+    def doctor_name(self, key):
+        d = self.clinic.doctor(key or "") if key else None
+        return d["doctor_name"] if d else ""
 
     @staticmethod
     def err(status, text):
@@ -211,7 +228,7 @@ class WebApp:
             "name": c.get("name"), "full_name": c.get("full_name") or c.get("name"), "phone": c.get("phone"), "mobile": c.get("mobile"),
             "hours": c.get("hours_text"), "address": c.get("address_short"), "address_lines": c.get("address_lines") or [],
             "links": c.get("links") or {}, "website": os.environ.get("WEBSITE_URL", "").strip() or (c.get("links") or {}).get("website") or "https://website-production-1adfcb6f.up.railway.app/", "price_note": self.clinic.price_note, "doctors": docs, "services": services,
-            "loyalty": lr, "admin_enabled": bool(self.admin_password)})
+            "loyalty": lr, "admin_enabled": bool(self.admin_password or self.reception_password)})
 
     async def first_free(self, d, reason_key, now):
         r = self.ctx(d, reason_key)
@@ -505,18 +522,26 @@ class WebApp:
 
     # ---------------------------------------------------------------- staff dashboard
     async def h_admin_login(self, request):
-        if not self.admin_password:
-            return self.err(503, "Վահանակը միացված չէ․ Railway-ում ավելացրեք ADMIN_PASSWORD փոփոխականը։")
+        if not (self.admin_password or self.reception_password):
+            return self.err(503, "Վահանակը միացված չէ․ Railway-ում ավելացրեք ADMIN_PASSWORD (տնօրեն) և RECEPTION_PASSWORD (ընդունարան) փոփոխականները։")
         b = await self.body(request)
         fails, until = self.fails.get("admin", (0, 0.0))
         if until > time.time():
             return self.err(429, "Չափազանց շատ փորձեր։ Փորձեք 15 րոպեից։")
-        if not hmac.compare_digest(str(b.get("password", "")).encode(), self.admin_password.encode()):
+        pw = str(b.get("password", "")).encode()
+        kind = None
+        if self.admin_password and hmac.compare_digest(pw, self.admin_password.encode()):
+            kind = "admin"
+        elif self.reception_password and hmac.compare_digest(pw, self.reception_password.encode()):
+            kind = "reception"
+        if not kind:
             fails += 1
             self.fails["admin"] = (fails, time.time() + 15 * 60 if fails >= 5 else 0.0)
             return self.err(401, "Գաղտնաբառը սխալ է։")
         self.fails.pop("admin", None)
-        return web.json_response({"token": self.appdb.new_token("admin")})
+        role = "director" if kind == "admin" else "reception"
+        self.appdb.log(role, str(b.get("name") or "")[:60], "login", "session")
+        return web.json_response({"token": self.appdb.new_token(kind), "role": role})
 
     def admin_row(self, x, now):
         v = self.booking_view(x, now)
@@ -525,7 +550,7 @@ class WebApp:
         return v
 
     async def h_admin_overview(self, request):
-        self.auth(request, "admin")
+        self.staff(request)
         now = now_ms()
         today = ymd(now)
         rows = self.db.all_requests()
@@ -566,7 +591,7 @@ class WebApp:
 
     async def h_admin_search(self, request):
         """Patients and bookings by name or phone, newest first (top bar search)."""
-        self.auth(request, "admin")
+        self.staff(request)
         q = re.sub(r"\s+", " ", request.query.get("q", "")).strip().lower()
         if len(q) < 2:
             return web.json_response([])
@@ -585,7 +610,7 @@ class WebApp:
         return web.json_response(hits)
 
     async def h_admin_bookings(self, request):
-        self.auth(request, "admin")
+        self.staff(request)
         now = now_ms()
         start = request.query.get("from") or ymd(now)
         days = max(1, min(31, int(request.query.get("days") or 7)))
@@ -600,7 +625,7 @@ class WebApp:
         return web.json_response({"from": start, "to": end, "bookings": [self.admin_row(x, now) for x in rows]})
 
     async def h_admin_decide(self, request):
-        self.auth(request, "admin")
+        self.staff(request)
         rid, verb = request.match_info["rid"], request.match_info["verb"]
         x = self.db.get_request(rid)
         if not x:
@@ -616,7 +641,7 @@ class WebApp:
         return web.json_response({"ok": True, "status": x["status"]})
 
     async def h_admin_blocks(self, request):
-        self.auth(request, "admin")
+        self.staff(request)
         now = now_ms()
         out = []
         for d in self.doctors():
@@ -632,7 +657,7 @@ class WebApp:
         return web.json_response(sorted(out, key=lambda x: x["start"] or ""))
 
     async def h_admin_block(self, request):
-        self.auth(request, "admin")
+        self.staff(request)
         b = await self.body(request)
         d = self.doctor(b.get("doctor", ""))
         day, a, z = str(b.get("date", "")), str(b.get("from") or "00:00"), str(b.get("to") or "23:59")
@@ -647,7 +672,7 @@ class WebApp:
         return web.json_response({"ok": True, "id": eid})
 
     async def h_admin_unblock(self, request):
-        self.auth(request, "admin")
+        self.staff(request)
         d = self.doctor(request.match_info["doctor"])
         if not d:
             return self.err(404, "Բժիշկը չի գտնվել։")
@@ -659,7 +684,7 @@ class WebApp:
         return web.json_response({"ok": True})
 
     async def h_admin_catalog(self, request):
-        self.auth(request, "admin")
+        self.staff(request)
         return web.json_response({
             "reasons": [{"key": r["key"], "label": plain(r["label"]), "name": r["name"], "min": r["min"], "price": r["price"]} for r in self.clinic.reasons],
             "doctors": [{"key": d["doctor_key"], "name": d["doctor_name"], "bio": d.get("bio") or "", "hours": d.get("hours_text") or "",
@@ -667,7 +692,7 @@ class WebApp:
             "loyalty": loyalty_rule(self.appdb)})
 
     async def h_admin_catalog_save(self, request):
-        self.auth(request, "admin")
+        self.staff(request, director=True)
         b = await self.body(request)
         cat = self.appdb.get("catalog", {}) or {}
         keys = {r["key"] for r in self.clinic.reasons}
@@ -700,11 +725,11 @@ class WebApp:
         return web.json_response({"ok": True})
 
     async def h_admin_promos(self, request):
-        self.auth(request, "admin")
+        self.staff(request, director=True)
         return web.json_response([{k: p[k] for k in ("code", "percent", "note", "active", "max_uses", "uses")} for p in self.appdb.promos()])
 
     async def h_admin_promo_save(self, request):
-        self.auth(request, "admin")
+        self.staff(request, director=True)
         b = await self.body(request)
         code = str(b.get("code", "")).strip().upper()
         if not re.fullmatch(r"[A-Z0-9Ա-Ֆ\-]{3,20}", code):
@@ -716,12 +741,12 @@ class WebApp:
         return web.json_response({"ok": True})
 
     async def h_admin_promo_delete(self, request):
-        self.auth(request, "admin")
+        self.staff(request, director=True)
         self.appdb.delete_promo(request.match_info["code"])
         return web.json_response({"ok": True})
 
     async def h_admin_photo_upload(self, request):
-        self.auth(request, "admin")
+        self.staff(request, director=True)
         form = await request.post()
         f = form.get("file")
         if f is None or not hasattr(f, "file"):
@@ -750,12 +775,12 @@ class WebApp:
         return web.json_response({"ok": True, "id": pid, "url": "/uploads/" + name})
 
     async def h_admin_photos(self, request):
-        self.auth(request, "admin")
+        self.staff(request)
         return web.json_response([{"id": p["id"], "url": "/uploads/" + p["file"], "caption": p["caption"], "doctor": p["doctor_key"], "kind": p["kind"]}
                                   for p in self.appdb.photos()])
 
     async def h_admin_photo_delete(self, request):
-        self.auth(request, "admin")
+        self.staff(request, director=True)
         p = self.appdb.photo(request.match_info["pid"])
         if p:
             self.appdb.delete_photo(p["id"])
@@ -766,7 +791,7 @@ class WebApp:
         return web.json_response({"ok": True})
 
     async def h_admin_reviews(self, request):
-        self.auth(request, "admin")
+        self.staff(request)
         rows, avg = self.ratings()
         rows = sorted(rows, key=lambda x: x["updatedAt"] or "", reverse=True)
         return web.json_response({"doctors": [{"key": k, "name": (self.clinic.doctor(k) or {}).get("doctor_name", k), "average": v[0], "count": v[1]}
@@ -822,5 +847,6 @@ class WebApp:
         g("/api/admin/promos", self.h_admin_promos); p("/api/admin/promos", self.h_admin_promo_save); dl("/api/admin/promos/{code}", self.h_admin_promo_delete)
         g("/api/admin/photos", self.h_admin_photos); p("/api/admin/photos", self.h_admin_photo_upload); dl("/api/admin/photos/{pid}", self.h_admin_photo_delete)
         g("/api/admin/reviews", self.h_admin_reviews)
+        ErpApi(self).routes(app)
         app.router.add_static("/static/", WEB_DIR, show_index=False)
         return app

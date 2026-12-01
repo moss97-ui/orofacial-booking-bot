@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OroFacial · Վահանակ</title>
+  <title>OroFacial · Կառավարում</title>
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#FFFFFF">
   <meta name="color-scheme" content="light">
@@ -13,12 +13,15 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wght@400;500;600;700&family=Noto+Serif+Armenian:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
   <link rel="stylesheet" href="/static/admin.css">
+  <link rel="stylesheet" href="/static/erp.css">
 </head>
 <body>
   <div id="login" class="login hidden">
     <form class="card" id="loginForm">
       <img class="login-logo" src="/static/brand/logo.png" alt="OroFacial" width="240" height="99">
-      <h1>Աշխատակազմի վահանակ</h1>
+      <h1>Կլինիկայի կառավարում</h1>
+      <p class="muted small" style="text-align:center">Տնօրենը և ընդունարանը մտնում են իրենց գաղտնաբառով։</p>
+      <label class="field"><span>Ձեր անունը</span><input class="text" id="who" autocomplete="name" maxlength="60" placeholder="Օր․՝ Անի"></label>
       <label class="field"><span>Գաղտնաբառ</span><input class="text" type="password" id="pw" autocomplete="current-password" required></label>
       <button class="btn block" type="submit">Մուտք</button>
       <p class="error" id="loginErr"></p>
@@ -26,29 +29,45 @@
   </div>
 
   <div id="shell" class="shell hidden">
-    <aside class="side" aria-label="Բաժիններ">
-      <a class="brand" href="#overview" aria-label="OroFacial — ամփոփում">
+    <div class="scrim" id="scrim" hidden></div>
+    <aside class="side" id="side" aria-label="Բաժիններ">
+      <a class="brand" href="#overview" aria-label="OroFacial - ամփոփում">
         <img src="/static/brand/logo.png" alt="OroFacial" width="200" height="83">
       </a>
       <nav id="nav">
+        <p class="ng">Կլինիկա</p>
         <a href="#overview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg><span>Ամփոփում</span></a>
+        <a href="#control"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3.5v5.5c0 4.5-3.4 8.2-8 9.5-4.6-1.3-8-5-8-9.5V6.5z"/><path d="M9 12l2 2 4-4"/></svg><span>Հսկողություն</span><b class="nbadge hidden" id="alertBadge"></b></a>
+        <p class="ng">Ամրագրումներ</p>
         <a href="#schedule"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v3M17 3v3M4 9h16M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/></svg><span>Գրաֆիկ</span><b class="nbadge hidden" id="pendBadge"></b></a>
+        <a href="#patients"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg><span>Պացիենտներ</span></a>
         <a href="#blocks"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></svg><span>Փակ ժամեր</span></a>
-        <a href="#catalog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.5 11.5 4.5h7a1 1 0 0 1 1 1v7l-8 8a1.4 1.4 0 0 1-2 0l-6-6a1.4 1.4 0 0 1 0-2z"/><circle cx="15.5" cy="8.5" r="1.4"/></svg><span>Գներ և բժիշկներ</span></a>
-        <a href="#promos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5V6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2.5a2.5 2.5 0 0 0 0 5V18a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4.5a2.5 2.5 0 0 0 0-5zM9.5 14.5l5-5"/></svg><span>Պրոմոկոդեր</span></a>
-        <a href="#photos"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17 5-4.5 4 3.5 2.5-2 4.5 3.5"/></svg><span>Լուսանկարներ</span></a>
+        <p class="ng">Գործառնություններ</p>
+        <a href="#cleaning"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20c3-1 5.5-3.5 7-7M10 12.5l3.5 3.5M12.5 10 18 4.5a1.8 1.8 0 0 1 2.5 2.5L15 12.5"/></svg><span>Մաքրում</span><b class="nbadge hidden" id="cleanBadge"></b></a>
+        <a href="#sterilization"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="17" height="13" rx="2"/><circle cx="12" cy="12.5" r="3.5"/><path d="M7 3.5h10"/></svg><span>Ստերիլիզացիա</span></a>
+        <a href="#equipment"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L3.5 17.5l3 3 5.7-5.7a4 4 0 0 0 5.3-5.3l-2.5 2.5-2.5-.5-.5-2.5z"/></svg><span>Սարքավորումներ</span></a>
+        <a href="#stock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8 12 3.5 20.5 8v8L12 20.5 3.5 16z"/><path d="M3.5 8 12 12.5 20.5 8M12 12.5v8"/></svg><span>Պահեստ և գնումներ</span></a>
+        <a href="#tasks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.2 1.2L6.8 5M3.5 12l1.2 1.2L6.8 11M3.5 18l1.2 1.2L6.8 17"/></svg><span>Առաջադրանքներ</span></a>
+        <a href="#incidents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 21 19.5H3z"/><path d="M12 10v4.5M12 17.2v.3"/></svg><span>Միջադեպեր և բողոքներ</span></a>
+        <p class="ng">Ֆինանսներ</p>
+        <a href="#payments"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg><span>Վճարումներ</span></a>
+        <a href="#finance" data-dir><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Ֆինանսներ և ծախսեր</span></a>
+        <p class="ng">Անձնակազմ</p>
+        <a href="#staff"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg><span>Աշխատակիցներ և հերթափոխեր</span></a>
+        <p class="ng">Կայք և հավելված</p>
+        <a href="#catalog" data-dir><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.5 11.5 4.5h7a1 1 0 0 1 1 1v7l-8 8a1.4 1.4 0 0 1-2 0l-6-6a1.4 1.4 0 0 1 0-2z"/><circle cx="15.5" cy="8.5" r="1.4"/></svg><span>Գներ և բժիշկներ</span></a>
+        <a href="#promos" data-dir><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5V6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2.5a2.5 2.5 0 0 0 0 5V18a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4.5a2.5 2.5 0 0 0 0-5zM9.5 14.5l5-5"/></svg><span>Պրոմոկոդեր</span></a>
+        <a href="#photos" data-dir><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17 5-4.5 4 3.5 2.5-2 4.5 3.5"/></svg><span>Լուսանկարներ</span></a>
         <a href="#reviews"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.8 2.5 5.1 5.6.8-4.05 3.95.95 5.6L12 16.6l-5 2.65.95-5.6L3.9 9.7l5.6-.8z"/></svg><span>Կարծիքներ</span></a>
+        <a href="#audit" data-dir><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 15.5h5"/></svg><span>Գործողությունների մատյան</span></a>
       </nav>
-      <div class="side-card">
-        <img src="/static/brand/mark-240.png" alt="" width="44" height="47">
-        <p><b>Պացիենտի հավելվածը</b><span>Տեսեք այն, ինչ տեսնում են պացիենտները։</span></p>
-        <a class="btn small" href="/" target="_blank" rel="noopener">Բացել</a>
-      </div>
+      <a class="side-app" href="/" target="_blank" rel="noopener"><img src="/static/brand/mark-240.png" alt="" width="22" height="24"><span>Ամրագրման հավելված</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M18 14v5H5V6h5"/></svg></a>
       <button class="linkbtn side-out" id="logout" type="button">Դուրս գալ</button>
     </aside>
 
     <div class="work">
       <header class="topbar">
+        <button class="menu-btn" id="menuBtn" type="button" aria-label="Բաժիններ" aria-expanded="false" aria-controls="side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
         <div class="search" role="search">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
           <label class="sr" for="q">Որոնել պացիենտ</label>
@@ -60,13 +79,15 @@
           <b id="bellCount" class="hidden"></b>
         </a>
         <span class="divider" aria-hidden="true"></span>
-        <div class="me"><span class="me-ava" aria-hidden="true"><img src="/static/brand/mark-240.png" alt="" width="30" height="32"></span><span><b>Ադմինիստրատոր</b><small>OroFacial</small></span></div>
+        <div class="me"><span class="me-ava" aria-hidden="true"><img src="/static/brand/mark-240.png" alt="" width="30" height="32"></span><span><b id="meName">Ադմինիստրատոր</b><small id="meRole">OroFacial</small></span></div>
       </header>
       <main id="main" tabindex="-1"></main>
     </div>
   </div>
 
+  <dialog id="dlg" class="dlg" aria-labelledby="dlgTitle"></dialog>
   <div id="toast" class="hidden" role="status" aria-live="polite"></div>
+  <script src="/static/erp.js"></script>
   <script src="/static/admin.js"></script>
 </body>
 </html>

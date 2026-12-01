@@ -50,7 +50,7 @@ async def app(tmp_path):
     appdb = AppDB(db)
     tg = FakeTelegram()
     bot = Bot(db, clinic, MemoryCalendar(), AppMessenger(tg, appdb))
-    webapp = WebApp(bot, appdb, tmp_path / "uploads", admin_password="secret-pass")
+    webapp = WebApp(bot, appdb, tmp_path / "uploads", admin_password="secret-pass", reception_password="desk-pass")
     client = TestClient(TestServer(webapp.build()))
     await client.start_server()
     yield type("A", (), {"c": client, "bot": bot, "db": db, "appdb": appdb, "tg": tg, "clinic": clinic})
