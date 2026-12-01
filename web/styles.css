@@ -1,7 +1,7 @@
 /* OroFacial app — shared styles (patient app + staff dashboard).
-   Palette: warm white, black ink and actions, champagne gold for highlights and ornament. */
+   Palette: white, black ink and actions, the champagne gold of the OroFacial logo for highlights. Light only. */
 :root {
-  --bg: #F8F6F1;
+  --bg: #FAF8F4;
   --card: #FFFFFF;
   --ink: #141414;
   --muted: #6F6A61;
@@ -9,9 +9,9 @@
   --accent: #141414;        /* primary buttons, selected chips */
   --accent-d: #000000;      /* hover, links */
   --accent-soft: #F5EFE3;   /* selected rows, unread */
-  --gold: #C8A96A;          /* champagne gold: ornaments, charts, active marks */
-  --gold-d: #8B6A2F;        /* gold that is readable as text on white */
-  --gold-soft: #F1E6CF;
+  --gold: #D4B068;          /* champagne gold from the OroFacial logo: ornaments, charts, active marks */
+  --gold-d: #8A6A28;        /* the logo gold, darkened so it reads as text on white */
+  --gold-soft: #F7EFDE;
   --ok: #3F7D5A;
   --ok-soft: #E9F3EC;
   --warn: #8B6A2F;
@@ -26,22 +26,6 @@
   --r-sm: 10px;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0F0F0F; --card: #1A1916; --ink: #F3EFE6; --muted: #A59F92; --line: #2C2924;
-    --accent: #C8A96A; --accent-d: #D9BE85; --accent-soft: #2A251B; --gold: #C8A96A; --gold-d: #D9BE85; --gold-soft: #3A3122;
-    --ok: #7FC29B; --ok-soft: #1C2B22; --warn: #D9BE85; --warn-soft: #2E2719; --bad: #E58C84; --bad-soft: #352020;
-    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #0F0F0F; --card: #1A1916; --ink: #F3EFE6; --muted: #A59F92; --line: #2C2924;
-  --accent: #C8A96A; --accent-d: #D9BE85; --accent-soft: #2A251B; --gold: #C8A96A; --gold-d: #D9BE85; --gold-soft: #3A3122;
-  --ok: #7FC29B; --ok-soft: #1C2B22; --warn: #D9BE85; --warn-soft: #2E2719; --bad: #E58C84; --bad-soft: #352020;
-  color-scheme: dark;
-}
-
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body {

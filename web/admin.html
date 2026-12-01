@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OroFacial · Վահանակ</title>
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#141414">
-  <link rel="icon" href="/static/icons/icon-192.png">
+  <meta name="theme-color" content="#FFFFFF">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="/static/icons/favicon-64.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wght@400;500;600;700&family=Noto+Serif+Armenian:wght@600;700&display=swap" rel="stylesheet">
@@ -16,9 +17,8 @@
 <body>
   <div id="login" class="login hidden">
     <form class="card" id="loginForm">
-      <img src="/static/icons/icon-192.png" alt="" width="52" height="52">
+      <img class="login-logo" src="/static/brand/logo.png" alt="OroFacial" width="240" height="99">
       <h1>Աշխատակազմի վահանակ</h1>
-      <p class="muted">OroFacial ատամնաբուժական կլինիկա</p>
       <label class="field"><span>Գաղտնաբառ</span><input class="text" type="password" id="pw" autocomplete="current-password" required></label>
       <button class="btn block" type="submit">Մուտք</button>
       <p class="error" id="loginErr"></p>
@@ -27,9 +27,8 @@
 
   <div id="shell" class="shell hidden">
     <aside class="side" aria-label="Բաժիններ">
-      <a class="brand" href="#overview">
-        <img src="/static/icons/icon-192.png" alt="" width="44" height="44">
-        <span><b>OroFacial</b><small>Ատամնաբուժական կլինիկա</small></span>
+      <a class="brand" href="#overview" aria-label="OroFacial — ամփոփում">
+        <img src="/static/brand/logo.png" alt="OroFacial" width="200" height="83">
       </a>
       <nav id="nav">
         <a href="#overview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg><span>Ամփոփում</span></a>
@@ -41,7 +40,7 @@
         <a href="#reviews"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.8 2.5 5.1 5.6.8-4.05 3.95.95 5.6L12 16.6l-5 2.65.95-5.6L3.9 9.7l5.6-.8z"/></svg><span>Կարծիքներ</span></a>
       </nav>
       <div class="side-card">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></svg>
+        <img src="/static/brand/mark-240.png" alt="" width="44" height="47">
         <p><b>Պացիենտի հավելվածը</b><span>Տեսեք այն, ինչ տեսնում են պացիենտները։</span></p>
         <a class="btn small" href="/" target="_blank" rel="noopener">Բացել</a>
       </div>
@@ -61,7 +60,7 @@
           <b id="bellCount" class="hidden"></b>
         </a>
         <span class="divider" aria-hidden="true"></span>
-        <div class="me"><span class="me-ava" aria-hidden="true">Ա</span><span><b>Ադմինիստրատոր</b><small>OroFacial</small></span></div>
+        <div class="me"><span class="me-ava" aria-hidden="true"><img src="/static/brand/mark-240.png" alt="" width="30" height="32"></span><span><b>Ադմինիստրատոր</b><small>OroFacial</small></span></div>
       </header>
       <main id="main" tabindex="-1"></main>
     </div>

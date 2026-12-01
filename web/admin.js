@@ -78,8 +78,8 @@
       d += ` C${mx},${y0} ${mx},${y1} ${x1},${y1}`;
     }
     return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
-      <defs><linearGradient id="g${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C8A96A" stop-opacity=".32"/><stop offset="1" stop-color="#C8A96A" stop-opacity="0"/></linearGradient></defs>
-      <path d="${d} L${w},${h} L0,${h} Z" fill="url(#g${id})"/><path d="${d}" fill="none" stroke="#C8A96A" stroke-width="2.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+      <defs><linearGradient id="g${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D4B068" stop-opacity=".32"/><stop offset="1" stop-color="#D4B068" stop-opacity="0"/></linearGradient></defs>
+      <path d="${d} L${w},${h} L0,${h} Z" fill="url(#g${id})"/><path d="${d}" fill="none" stroke="#D4B068" stroke-width="2.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
   }
   function trend(now, before, what) {
     if (!before && !now) return `<span class="trend flat">—</span>`;
@@ -136,7 +136,7 @@
         </section>
         <aside>
           <section class="nextc" aria-label="Հաջորդ այցը">
-            <svg class="cal" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v3M17 3v3M4 9h16M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM8.5 14l2.3 2.3 4.7-4.6"/></svg>
+            
             <p class="lbl">Հաջորդ այցը</p>
             ${n ? `<p class="t">${esc(n.time)}</p><p>${esc(n.date === today() ? "Այսօր" : longDay(n.date))} · <b>${esc(n.doctor)}</b></p>
               <p><b>${esc(n.patient)}</b> · ${esc(n.service)}</p>
