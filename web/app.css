@@ -334,11 +334,17 @@ svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
 .cd { width: 100%; max-width: 68px; max-height: none; justify-self: center; }
 .opt .t span span { display: inline; margin: 0; }
 .visit .t .row { flex-wrap: wrap; gap: 6px 10px; } .visit .t b.tm2 { white-space: nowrap; }
-.scard .t b, .opt .t b { overflow-wrap: anywhere; }
-@media (max-width: 560px) {
-  .scard { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; }
-  .scard .ic { grid-row: 1 / span 2; }
-  .scard .t { grid-column: 2; grid-row: 1; }
-  .scard .p { grid-column: 2; grid-row: 2; font-size: .9rem; color: var(--gold-d); }
-  .scard .go { grid-column: 3; grid-row: 1 / span 2; }
-}
+/* service cards: name and length on top, price below, arrow at the end (same on every screen) */
+.sgrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.scard { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; column-gap: 16px; row-gap: 6px; padding: 18px 18px 18px 20px; }
+.scard .ic { grid-row: 1 / span 2; width: 48px; height: 48px; }
+.scard .t { grid-column: 2; grid-row: 1; }
+.scard .t b { overflow-wrap: normal; word-break: normal; hyphens: none; }
+.scard .p { grid-column: 2; grid-row: 2; font-size: .95rem; color: var(--gold-d); }
+.scard .go { grid-column: 3; grid-row: 1 / span 2; }
+.opt .t b { overflow-wrap: break-word; }
+/* address and other info lines wrap instead of being cut */
+.info b { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; }
+.info > * { align-items: flex-start; }
+.info svg { margin-top: 2px; }
+.scard { align-content: center; }
